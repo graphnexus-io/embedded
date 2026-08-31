@@ -1,8 +1,14 @@
 # Embedded projects
 
-Firmware experiments and small desktop tools for Arduino and TI TM4C123
-boards. Each project has its own directory and documents its circuit,
+Firmware experiments and small desktop tools for Arduino, STM32, and TI
+TM4C123 boards. Each project has its own directory and documents its circuit,
 dependencies, and build procedure.
+
+## STM32
+
+- [Timer-driven stepper motor controller](stm32/1_stepper_motor/) —
+  NUCLEO-G474RE firmware with serial motion commands and a Tkinter control
+  panel.
 
 ## Arduino
 
