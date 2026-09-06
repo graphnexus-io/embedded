@@ -1,7 +1,9 @@
 # Arduino Mega nRF24L01+ receiver
 
-This sketch receives the five-byte `HELLO` payload sent by the TM4C123
-transmitter and prints it to the Serial Monitor.
+This sketch exchanges messages of up to 100 characters with the TM4C123. Both
+boards listen normally and transmit a buffered message when Enter is pressed.
+Long messages are split into numbered 32-byte radio frames and reassembled by
+the receiver.
 
 ## Required library
 
@@ -31,7 +33,8 @@ adapter. Connect a bare nRF24L01+ module directly to regulated 3.3 V instead.
 - 2 Mbps RF data rate
 - One-byte CRC
 - Auto acknowledgement enabled
-- Static five-byte payloads on receive pipe 0
+- Static 32-byte radio frames on receive pipe 0
+- Up to 100 characters per reassembled message
 
 ## Upload and test
 
@@ -42,7 +45,8 @@ adapter. Connect a bare nRF24L01+ module directly to regulated 3.3 V instead.
 5. Open Serial Monitor at **115200 baud**.
 6. Reset or run the TM4C transmitter.
 
-Successful reception prints:
+Type up to 100 characters into either board's serial terminal and press
+Enter. Successful transmission and reception print:
 
 ```text
 Received: HELLO

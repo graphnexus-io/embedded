@@ -35,4 +35,8 @@ void radio_write_payload(const uint8_t *data, uint8_t length);
 void ce_high(void);
 void ce_low(void);
 bool radio_send_data(const uint8_t *data, uint8_t length);
+void radio_start_listening(void);
+void radio_stop_listening(void);
+bool radio_data_available(void);
+void radio_read_payload(uint8_t *data, uint8_t length);
 #endif

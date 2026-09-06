@@ -17,8 +17,13 @@
 #define SSE_MS (1U<<2) // master slave bit
 
 #define RF_FLUSH_TX_COMMAND (0xE1U)
+#define RF_READ_PAYLOAD_COMMAND (0x61U)
 #define RF_STATUS_TX_DS     (1U << 5)
 #define RF_STATUS_MAX_RT    (1U << 4)
+#define RF_STATUS_RX_DR     (1U << 6)
+#define RF_FIFO_STATUS_ADDR (0x17U)
+#define RF_FIFO_RX_EMPTY    (1U << 0)
+#define RF_CONFIG_PRIM_RX   (1U << 0)
 #define RF_TX_POLL_LIMIT    (5000U)
 
 void radio_init(void) {
@@ -244,9 +249,53 @@ static void radio_command(uint8_t command)
 }
 
 
-bool radio_send_data(const uint8_t *data, uint8_t length)
+void radio_stop_listening(void)
 {
     ce_low();
+    radio_write_register(RF_CONFIG_ADDR,
+                         radio_read_register(RF_CONFIG_ADDR) &
+                         (uint8_t)~RF_CONFIG_PRIM_RX);
+}
+
+
+void radio_start_listening(void)
+{
+    ce_low();
+    radio_write_register(RF_STATUS_ADDR, RF_STATUS_RX_DR);
+    radio_write_register(RF_CONFIG_ADDR,
+                         radio_read_register(RF_CONFIG_ADDR) |
+                         RF_CONFIG_PRIM_RX);
+    ce_high();
+    systick_wait_ms(1U);
+}
+
+
+bool radio_data_available(void)
+{
+    uint8_t status = radio_noop();
+    uint8_t fifo_status = radio_read_register(RF_FIFO_STATUS_ADDR);
+
+    return ((status & RF_STATUS_RX_DR) != 0U) ||
+           ((fifo_status & RF_FIFO_RX_EMPTY) == 0U);
+}
+
+
+void radio_read_payload(uint8_t *data, uint8_t length)
+{
+    csn_low();
+    radio_transfer(RF_READ_PAYLOAD_COMMAND);
+    for (uint8_t i = 0U; i < length; ++i) {
+        data[i] = radio_transfer(RF_NOOP_COMMAND);
+    }
+    csn_high();
+
+    radio_write_register(RF_STATUS_ADDR, RF_STATUS_RX_DR);
+}
+
+
+bool radio_send_data(const uint8_t *data, uint8_t length)
+{
+    radio_stop_listening();
 
     /* Remove a payload retained after MAX_RT and clear old TX flags. */
     radio_command(RF_FLUSH_TX_COMMAND);
@@ -263,16 +312,19 @@ bool radio_send_data(const uint8_t *data, uint8_t length)
 
         if ((status & RF_STATUS_TX_DS) != 0U) {
             radio_write_register(RF_STATUS_ADDR, RF_STATUS_TX_DS);
+            radio_start_listening();
             return true;
         }
 
         if ((status & RF_STATUS_MAX_RT) != 0U) {
             radio_write_register(RF_STATUS_ADDR, RF_STATUS_MAX_RT);
             radio_command(RF_FLUSH_TX_COMMAND);
+            radio_start_listening();
             return false;
         }
     }
 
     radio_command(RF_FLUSH_TX_COMMAND);
+    radio_start_listening();
     return false;
 }
