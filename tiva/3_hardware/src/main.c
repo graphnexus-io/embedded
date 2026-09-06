@@ -30,7 +30,6 @@ int main(void)
     print_sin_table();
     
 
-    pwm_pb1_init();
     for (;;) {
         int c = uart0_getc_nonblocking();
         if (c != -1) {
