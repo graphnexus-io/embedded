@@ -77,6 +77,8 @@ int main(void)
     for (;;) {
         int c = uart0_getc_nonblocking();
         if (c != -1) {
+            radio_send_data(message, 5U);
+
             uart0_putc((char)c);
         }
     }
