@@ -16,6 +16,11 @@
 #define SSE_BIT (1U<<1) // SSI Synchronous Serial Port Enable
 #define SSE_MS (1U<<2) // master slave bit
 
+#define RF_FLUSH_TX_COMMAND (0xE1U)
+#define RF_STATUS_TX_DS     (1U << 5)
+#define RF_STATUS_MAX_RT    (1U << 4)
+#define RF_TX_POLL_LIMIT    (5000U)
+
 void radio_init(void) {
     // enable clock for port a and b
     R_RCGCGPIO |= (PORTA_BIT | PORTB_BIT);
@@ -231,9 +236,43 @@ void ce_low(void)
 }
 
 
-void radio_send_data(const uint8_t *data, uint8_t length) {
+static void radio_command(uint8_t command)
+{
+    csn_low();
+    radio_transfer(command);
+    csn_high();
+}
+
+
+bool radio_send_data(const uint8_t *data, uint8_t length)
+{
+    ce_low();
+
+    /* Remove a payload retained after MAX_RT and clear old TX flags. */
+    radio_command(RF_FLUSH_TX_COMMAND);
+    radio_write_register(RF_STATUS_ADDR,
+                         RF_STATUS_TX_DS | RF_STATUS_MAX_RT);
+
     radio_write_payload(data, length);
     ce_high();
     systick_wait_ms(1U);     // anything safely > 10 µs
     ce_low();
+
+    for (uint32_t attempt = 0U; attempt < RF_TX_POLL_LIMIT; ++attempt) {
+        uint8_t status = radio_noop();
+
+        if ((status & RF_STATUS_TX_DS) != 0U) {
+            radio_write_register(RF_STATUS_ADDR, RF_STATUS_TX_DS);
+            return true;
+        }
+
+        if ((status & RF_STATUS_MAX_RT) != 0U) {
+            radio_write_register(RF_STATUS_ADDR, RF_STATUS_MAX_RT);
+            radio_command(RF_FLUSH_TX_COMMAND);
+            return false;
+        }
+    }
+
+    radio_command(RF_FLUSH_TX_COMMAND);
+    return false;
 }

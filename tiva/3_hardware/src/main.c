@@ -2,83 +2,63 @@
 
 #include "gpio.h"
 #include "systick.h"
-#include "tm4c123_registers.h"
 #include "uart0.h"
-#include "math.h"
 #include "radio.h"
 
-static void print_sin_table(void) {
-    for(int32_t x = 0; x<=256; x++) {
-        int32_t y = sin(x);
-        uart0_put_int32(x);
-        uart0_puts("=");
-        uart0_put_int32(y);
-        uart0_puts("\r\n");
-    }
-}
+#define MESSAGE_SIZE (5U)
 
 int main(void)
 {
+    static const uint8_t address[5] = {
+        0xD2U, 0xF0U, 0xF0U, 0xF0U, 0xF0U
+    };
+    uint8_t message[MESSAGE_SIZE] = {0U};
+    uint8_t length = 0U;
+
     gpio_init();
     systick_init();
     uart0_init();
     radio_init();
-    uart0_puts("tm4c123gxl\r\n");
 
-    systick_wait_ms(500U);
-    R_GPIODATAF |= (1U<<1);
-    systick_wait_ms(500U);
-    R_GPIODATAF &= ~(1U<<1);
-    // print_sin_table();
-    uint8_t status = radio_noop();
-    uart0_put_int32((int32_t) status);
-    uart0_puts("=radio status\r\n");
+    /* Match the Arduino receiver explicitly. */
+    radio_write_register(0x01U, 0x01U); /* EN_AA: pipe 0 */
+    radio_write_register(0x02U, 0x01U); /* EN_RXADDR: pipe 0 */
+    radio_write_register(0x03U, 0x03U); /* SETUP_AW: 5 bytes */
+    radio_write_register(0x05U, 40U);   /* RF_CH */
+    radio_write_register(0x06U, 0x0EU); /* RF_SETUP: 2 Mbps, 0 dBm */
+    radio_write_register_multi(RF_TX_ADDR, address, 5U);
+    radio_write_register_multi(RF_RX_ADDR_P0, address, 5U);
+    radio_power_up();
+    systick_wait_ms(5U);
 
-    uint8_t config = radio_read_config();
-    uart0_put_int32((int32_t) config);
-    uart0_puts("=radio config\r\n");
-
-    radio_write_register(0x05U, 40U);
-    uint8_t channel = radio_read_register(0x05U);
-
-    uart0_put_int32((int32_t)channel);
-    uart0_puts("=RF_CH\r\n");
-    
-    config = radio_power_up();
-    uart0_put_int32((int32_t) config);
-    uart0_puts("=radio config\r\n");
-
-
-    uint8_t address[5] = {
-        0xD2U,
-        0xF0U,
-        0xF0U,
-        0xF0U,
-        0xF0U
-    };
-
-    radio_write_register_multi(0x10U, address, 5U);
-
-    uint8_t read_address[5];
-
-    radio_read_register_multi(0x10U, read_address, 5U);
-    for (uint8_t i = 0; i < 5U; i++) {
-        uart0_put_int32((int32_t)read_address[i]);
-        uart0_putc(' ');
-    }
-
-    uart0_puts("\r\n");
-
-    uint8_t message[] = "HELLO";
-    // radio_write_payload(message, 5U);
-
-    radio_send_data(message, 5U);
+    uart0_puts("Type up to 5 characters, then press Enter:\r\n> ");
 
     for (;;) {
         int c = uart0_getc_nonblocking();
-        if (c != -1) {
-            radio_send_data(message, 5U);
+        if (c == -1) {
+            continue;
+        }
 
+        if ((c == '\r') || (c == '\n')) {
+            if (length == 0U) {
+                continue;
+            }
+
+            uart0_puts("\r\n");
+            bool sent = radio_send_data(message, MESSAGE_SIZE);
+            uart0_puts(sent ? "Sent\r\n> " : "Send failed\r\n> ");
+
+            for (uint8_t i = 0U; i < MESSAGE_SIZE; ++i) {
+                message[i] = 0U;
+            }
+            length = 0U;
+        } else if ((c == '\b') || (c == 0x7F)) {
+            if (length != 0U) {
+                message[--length] = 0U;
+                uart0_puts("\b \b");
+            }
+        } else if (length < MESSAGE_SIZE) {
+            message[length++] = (uint8_t)c;
             uart0_putc((char)c);
         }
     }
