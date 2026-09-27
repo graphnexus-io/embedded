@@ -1,0 +1,43 @@
+#ifndef TM4C123_REGISTERS_H
+#define TM4C123_REGISTERS_H
+
+#include <stdint.h>
+
+#define HWREG32(address) \
+    (*((volatile uint32_t *)(address)))
+
+// Initialization and configuration
+// page 657
+#define R_RCGCGPIO HWREG32(0x400FE608U) // page 340
+#define R_PRGPIO HWREG32(0x400FEA08U) // page 406
+#define R_GPIODIRF HWREG32(0x40025400U) // page 663
+#define R_GPIODENF HWREG32(0x4002551CU) // page 683
+#define R_GPIODATAF HWREG32(0x400253FCU) // page 662
+
+#define R_GPIOAFSELF HWREG32(0x40025420U) // page 672
+#define R_GPIOAMSELF HWREG32(0x40025528U) // page 687
+
+// SysTick
+#define R_STCTRL HWREG32(0xE000E010U) // page 138
+#define R_STRELOAD HWREG32(0xE000E014U) // page 140
+#define R_STCURRENT HWREG32(0xE000E018U) // page 141
+#define R_STCTRL_COUNT_BIT (1U << 16)
+
+
+// UART page 902
+#define R_GPIODENA HWREG32(0x4000451CU) // page 683
+#define R_RCGCUART HWREG32(0x400FE618U) // page 344
+#define R_PRUART HWREG32(0x400FEA18U) // page 410
+#define R_UARTCTL HWREG32(0x4000C030U) // page 918
+#define R_UARTIBRD HWREG32(0x4000C024U) // page 914
+#define R_UARTFBRD HWREG32(0x4000C028U) // page 915
+#define R_UARTLCRH HWREG32(0x4000C02CU) // page 916
+#define R_UARTCC HWREG32(0x4000CFC8U) // page 939
+#define R_GPIOAFSELA HWREG32(0x40004420U) // page 672
+#define R_GPIOAMSELA HWREG32(0x40004528U) // page 687
+
+#define R_GPIOPCTL HWREG32(0x4000452CU) // page 689
+#define R_UARTFR HWREG32(0x4000C018U) // page 911
+#define R_UARTDR HWREG32(0x4000C000U) // page 907
+
+#endif

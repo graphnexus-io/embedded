@@ -34,19 +34,31 @@ ASFLAGS := \
 LDFLAGS := \
 	$(CPU_FLAGS) \
 	-T linker.ld \
-	-nostdlib \
+	-nostartfiles \
+	--specs=nano.specs \
+	--specs=nosys.specs \
+	-Wl,-u,_printf_float \
 	-Wl,--gc-sections \
 	-Wl,-Map=$(BUILD_DIR)/$(TARGET).map
 
-LDLIBS := -lgcc
+LDLIBS := \
+	-Wl,--start-group \
+	-lc \
+	-lm \
+	-lgcc \
+	-lnosys \
+	-Wl,--end-group
 
 C_SOURCES := \
 	src/main.c \
 	src/gpio.c \
-	src/uart0.c
+	src/uart0.c \
+	src/systick.c \
+	src/syscalls.c
 
 ASM_SOURCES := \
-	startup/startup_tm4c123.s
+	startup/startup_tm4c123.s \
+	src/asm/exercise.s
 
 C_OBJECTS := \
 	$(patsubst %.c,$(BUILD_DIR)/c/%.o,$(C_SOURCES))
