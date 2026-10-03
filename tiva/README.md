@@ -10,5 +10,5 @@
   Thumb assembly interoperability, FPU setup, numeric output, and RGB LEDs.
 - [5_bluetooth_cmd_receiver](5_bluetooth_cmd_receiver/) — UART1 Bluetooth
   command receiver with UART0 diagnostics and onboard LED control.
-- [6_sort](6_sort/) — sorting-exercise scaffold currently based on the
-  Bluetooth command receiver project.
+- [6_sort](6_sort/) — sorting-exercise scaffold based on the C and Arm Thumb
+  assembly project in `4_variables_numbers_passing`.

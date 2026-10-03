@@ -1,46 +1,39 @@
 # Sorting exercise scaffold
 
-Bare-metal TM4C123GH6PM project reserved for a sorting exercise. It currently
-contains the Bluetooth command receiver baseline copied from project 5; no
-sorting algorithm or sorting-specific input and output has been implemented
+Bare-metal TM4C123GH6PM project reserved for a sorting exercise. Its current
+code is copied from `4_variables_numbers_passing` and provides a working
+C/Arm Thumb assembly baseline, UART0 output, SysTick timing, floating-point
+support, and onboard RGB LED control. No sorting routine has been implemented
 yet.
 
-## Current hardware
+## Hardware
 
-The current baseline receives serial data through a Bluetooth module connected
-to UART1. The TM4C123 uses 3.3 V GPIO logic; do not apply 5 V to PB0 or PB1.
+No external circuit is required. The current baseline uses these LaunchPad
+resources:
 
-| Bluetooth signal | LaunchPad pin | TM4C123 function |
+| Resource | LaunchPad pin | Purpose |
 | --- | --- | --- |
-| TX | PB0 | U1RX |
-| RX | PB1 | U1TX |
-| Ground | GND | Common ground |
+| UART0 RX | PA0 | Serial input support |
+| UART0 TX | PA1 | Serial output at 115200 baud |
+| Red LED | PF1 | RGB status cycle |
+| Blue LED | PF2 | RGB status cycle |
+| Green LED | PF3 | RGB status cycle |
 
-UART1 is configured for 38400 baud, 8 data bits, one stop bit, and no parity.
-UART0 uses PA0/PA1 at 115200 baud for debug output. The current firmware also
-uses the onboard RGB LED on PF1-PF3.
-
-## Current commands
-
-| Character | Action | UART1 response |
-| --- | --- | --- |
-| `0` | Select the red LED | `0` |
-| `1` | Select the green LED | `1` |
-
-These commands describe the copied baseline and can be replaced when the sort
-input, algorithm, and result format are added.
+UART0 is normally exposed as a serial port through the LaunchPad's debug USB
+connection.
 
 ## Toolchain
 
 The project has no vendor SDK dependency. It requires:
 
-- GNU Arm Embedded GCC
+- GNU Arm Embedded GCC with hard-float Cortex-M4F support
 - GNU Make
 - OpenOCD
 - `gdb-multiarch` for command-line debugging
 
-The linker script, startup code, interrupt vector table, register definitions,
-UART drivers, and `printf()` retargeting are included.
+The project includes its linker script, startup code, interrupt vector table,
+register definitions, assembly exercises, and a minimal `_write()` system call
+that routes `printf()` output to UART0.
 
 ## Build
 
@@ -48,8 +41,8 @@ UART drivers, and `printf()` retargeting are included.
 make
 ```
 
-The ELF, BIN, HEX, disassembly, and linker map are written to `build/`. The
-copied Makefile currently retains the `variables-numbers-passing` output name.
+The ELF, BIN, HEX, disassembly, and linker map are written to `build/` using
+the inherited `variables-numbers-passing` target name.
 
 ## Flash
 
@@ -89,10 +82,13 @@ continue
 
 ## Current program sequence
 
-At reset, the baseline initializes the RGB LED, UART0, UART1, SysTick, and the
-FPU. It polls UART1 for commands, mirrors received bytes to UART0, and handles
-the `0` and `1` LED commands described above.
+At reset, `enable_fpu()` enables CP10 and CP11, and `local_sum()` uses a stack
+frame in assembly to add the integers from 1000 down to 1. The firmware prints
+that sum and a floating-point circle-area calculation through UART0.
 
-The next project-specific step is to define the values to sort, add the sorting
-routine, and report the ordered result. UART and SysTick timing currently
-assume the TM4C123's default 16 MHz system clock.
+It then repeatedly selects the red, blue, and green onboard LEDs for 500 ms
+each while printing `R`, `B`, and `G`. SysTick timing and UART divisors assume
+the default 16 MHz system clock.
+
+The next project-specific step is to define the values and ordering rules, add
+the sorting routine, and report the sorted result through UART0.
