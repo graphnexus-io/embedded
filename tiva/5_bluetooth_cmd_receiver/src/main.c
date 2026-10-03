@@ -3,28 +3,34 @@
 
 #include "gpio.h"
 #include "uart0.h"
+#include "uart1.h"
 #include "systick.h"
 #include "exercise.h"
+
+
+#define BLED_ON '1'
+#define BLED_OFF '0'
 
 int main(void)
 {
     enable_fpu();
     gpio_init();
     uart0_init();
+    uart1_init();
     systick_init();
-    uint32_t p = local_sum();
-    float f = 3.1415f * 5.1f * 5.1f;
-    printf("sum = %lu\n", (unsigned long)p);
-    printf("area = %.4f\n", (double)f);
+
+    printf("Initialization complete.\n\r");
     for (;;) {
-        uart0_puts("R\r\n");
-        gpio_leds_write(PF_RED_LED); 
-        systick_wait_ms(500U);
-        uart0_puts("B\r\n");
-        gpio_leds_write(PF_BLUE_LED); 
-        systick_wait_ms(500U);
-        uart0_puts("G\r\n");
-        gpio_leds_write(PF_GREEN_LED); 
-        systick_wait_ms(500U);
+        int ch = uart1_getc_nonblocking();
+        if(ch != -1) {
+            uart0_putc((char)ch);
+            if(ch == BLED_OFF) {
+                gpio_leds_write(PF_RED_LED); 
+                uart1_putc((char)BLED_OFF);
+            } else if(ch == BLED_ON) {
+                gpio_leds_write(PF_GREEN_LED); 
+                uart1_putc((char)BLED_ON);
+            }
+        }
     }
 }
