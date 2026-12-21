@@ -1,0 +1,11 @@
+# components
+loadrt and2 names=enable-logic,limit-logic,safety-logic 
+# pin aliases
+# param aliases
+# signals
+# nets
+# parameter values
+setp enable-logic.tmax            0
+setp limit-logic.tmax            0
+setp safety-logic.tmax            0
+# realtime thread/function links

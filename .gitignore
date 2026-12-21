@@ -120,5 +120,7 @@ STM32CubeIDE/
 logs/
 captures/
 
+plasma/mesa_v2/
+
 # Empty directories
 !.gitkeep

@@ -1,0 +1,25 @@
+# components
+loadrt threads name1=test-thread period1=10000000 
+#loadrt __test-thread  (not loaded by loadrt, no args saved)
+loadrt timedelay 
+loadrt scope_rt num_samples=16000 
+# pin aliases
+# param aliases
+# signals
+# nets
+# parameter values
+setp scope.sample.tmax        16338
+setp test-thread.tmax        18228
+setp timedelay.0.tmax         7518
+# realtime thread/function links
+addf timedelay.0 test-thread
+addf scope.sample test-thread
+
+setp timedelay.0.on-delay 2
+setp timedelay.0.off-delay 1
+
+
+setp timedelay.0.in 1
+
+
+start

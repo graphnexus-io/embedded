@@ -54,7 +54,8 @@ C_SOURCES := \
 	src/gpio.c \
 	src/uart0.c \
 	src/systick.c \
-	src/syscalls.c
+	src/syscalls.c \
+	src/sort.c
 
 ASM_SOURCES := \
 	startup/startup_tm4c123.s \

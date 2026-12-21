@@ -1,0 +1,26 @@
+# components
+loadrt or2 
+loadrt threads name1=test-thread period1=1000000 
+#loadrt __test-thread  (not loaded by loadrt, no args saved)
+loadrt not 
+# pin aliases
+# param aliases
+# signals
+# nets
+net not-signal or2.0.out => not.0.in
+net test-signal or2.0.in0
+# parameter values
+setp not.0.tmax         4347
+setp or2.0.tmax         9324
+setp test-thread.tmax         9492
+# realtime thread/function links
+addf or2.0 test-thread
+addf not.0 test-thread
+
+start
+
+
+
+# One signal can have:
+# one OUT pin     → writer
+# many IN pins    → readers

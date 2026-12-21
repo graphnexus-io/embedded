@@ -1,0 +1,17 @@
+# components
+loadrt siggen 
+loadrt threads name1=test-thread period1=10000000 
+#loadrt __test-thread  (not loaded by loadrt, no args saved)
+loadrt scope_rt num_samples=16000 
+# pin aliases
+# param aliases
+# signals
+# nets
+net sin-signal siggen.0.sine => double_value.in
+# parameter values
+setp scope.sample.tmax        11130
+setp siggen.0.update.tmax        19383
+setp test-thread.tmax        25809
+# realtime thread/function links
+addf siggen.0.update test-thread
+addf scope.sample test-thread

@@ -1,0 +1,26 @@
+# components
+loadrt sum2 
+loadrt threads name1=test-thread period1=10000000 
+#loadrt __test-thread  (not loaded by loadrt, no args saved)
+loadrt constant 
+# pin aliases
+# param aliases
+# signals
+# nets
+net c-signal1 constant.0.out => sum2.0.in0
+# parameter values
+setp constant.0.tmax         2499
+setp constant.0.value           25
+setp sum2.0.gain0          0.1
+setp sum2.0.gain1          0.1
+setp sum2.0.offset           10
+setp sum2.0.tmax        12894
+setp test-thread.tmax        13902
+# realtime thread/function links
+addf sum2.0 test-thread
+addf constant.0 test-thread
+
+
+start
+
+

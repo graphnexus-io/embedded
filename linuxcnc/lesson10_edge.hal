@@ -1,0 +1,24 @@
+# components
+loadrt siggen 
+loadrt edge 
+loadrt threads name1=test-thread period1=10000000 
+#loadrt __test-thread  (not loaded by loadrt, no args saved)
+loadrt scope_rt num_samples=16000 
+# pin aliases
+# param aliases
+# signals
+# nets
+net clock-signal siggen.0.clock => edge.0.in
+net square-signal siggen.0.square
+# parameter values
+setp edge.0.both        FALSE
+setp edge.0.in-edge         TRUE
+setp edge.0.out-width-ns            0
+setp edge.0.tmax         3927
+setp scope.sample.tmax        13104
+setp siggen.0.update.tmax        18312
+setp test-thread.tmax        32613
+# realtime thread/function links
+addf siggen.0.update test-thread
+addf edge.0 test-thread
+addf scope.sample test-thread

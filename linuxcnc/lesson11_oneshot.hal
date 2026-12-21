@@ -1,0 +1,23 @@
+# components
+loadrt siggen 
+loadrt oneshot 
+loadrt threads name1=test-thread period1=1000000 
+#loadrt __test-thread  (not loaded by loadrt, no args saved)
+loadrt scope_rt num_samples=16000 
+# pin aliases
+# param aliases
+# signals
+# nets
+net trigger siggen.0.clock => oneshot.0.in
+# parameter values
+setp oneshot.0.falling        FALSE
+setp oneshot.0.retriggerable         TRUE
+setp oneshot.0.rising         TRUE
+setp oneshot.0.tmax         3591
+setp scope.sample.tmax        10899
+setp siggen.0.update.tmax        14574
+setp test-thread.tmax        23877
+# realtime thread/function links
+addf siggen.0.update test-thread
+addf oneshot.0 test-thread
+addf scope.sample test-thread
