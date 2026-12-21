@@ -1,0 +1,7 @@
+QLabel[homed="false"] {
+    color: #e69500;
+}
+
+QLabel[homed="true"] {
+    color: #22aa55;
+}

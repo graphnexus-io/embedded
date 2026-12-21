@@ -1,0 +1,3 @@
+net joint-0-position joint.0.motor-pos-cmd => joint.0.motor-pos-fb
+net joint-1-position joint.1.motor-pos-cmd => joint.1.motor-pos-fb
+net estop-loop iocontrol.0.user-enable-out => iocontrol.0.emc-enable-in
