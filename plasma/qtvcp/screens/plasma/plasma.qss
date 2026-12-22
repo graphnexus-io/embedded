@@ -5,3 +5,7 @@ QLabel[homed="false"] {
 QLabel[homed="true"] {
     color: #22aa55;
 }
+
+#gcodegraphics {
+    qproperty-background_color: #000000;
+}

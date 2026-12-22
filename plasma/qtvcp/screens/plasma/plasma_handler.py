@@ -3,7 +3,9 @@ from qtvcp.core import (
     Status,
     Action,
 )
+from OpenGL.GL import glTranslatef
 from PyQt5 import QtCore, QtWidgets
+from qtvcp.widgets.gcode_graphics import GCodeGraphics
 
 
 
@@ -66,6 +68,7 @@ class HandlerClass:
 
         self.w.sldrJogRate.valueChanged.connect(self.update_jog_rate)
         self.w.cbJogIncrement.currentIndexChanged.connect(self.update_jog_distance)
+        self.w.btnFitTable.clicked.connect(self._fit_table)
 
         # state and position handlers
         STATUS.connect("current-position", self.update_position)
@@ -92,7 +95,9 @@ class HandlerClass:
         QtWidgets.QApplication.instance().applicationStateChanged.connect(
             self._application_state_changed
         )
-        
+
+        self._configure_graphics()
+        self._connect_graphics_controls()
 
         # update current state
         STATUS.stat.poll()
@@ -100,7 +105,63 @@ class HandlerClass:
         self.update_jog_rate(self.w.sldrJogRate.value())
         self.update_jog_distance(self.w.cbJogIncrement.currentIndex())
     
-    
+    def _fit_table(self):
+        g = self.w.gcodegraphics
+        minimum, maximum = g.soft_limits()
+        width = (maximum[0] - minimum[0])
+        height = (maximum[1] - minimum[1])
+        center_x = (maximum[0] + minimum[0]) / 2
+        center_y = (maximum[1] + minimum[1]) / 2
+        
+        viewport_width = g.width()
+        viewport_height = g.height()
+        view_port_aspect_ratio = viewport_width/viewport_height
+        physical_table_aspect_ration = width/height
+        
+        visible_width = max(width, height * view_port_aspect_ratio)
+        visible_width *= 1.1
+        half_width = visible_width / 2
+        distance = half_width ** (1 / 0.55555)
+        
+        print(f'vp_ar: {view_port_aspect_ratio}')
+        print(f'pt_ar: {physical_table_aspect_ration}')
+        g.makeCurrent()
+        g.set_view("z")
+        g.reset()
+        glTranslatef(-center_x, -center_y, 0)
+        # g.set_eyepoint_from_extents(width, height)
+        g.set_eyepoint(distance)
+        
+    def _connect_graphics_controls(self):
+        for button, view in (
+            (self.w.btnZoomIn, "zoom-in"),
+            (self.w.btnZoomOut, "zoom-out"),
+            (self.w.btnViewTop, "z"),
+            (self.w.btnView3D, "p"),
+            (self.w.btnClearPlot, "clear"),
+        ):
+            button.clicked.connect(lambda checked, v=view: ACTION.SET_GRAPHICS_VIEW(v))
+
+
+    def _configure_graphics(self):
+        # Keep OpenGL out of Designer. QtVCP has already scanned the UI for HAL widgets.
+        placeholder = self.w.graphicsPlaceholder
+        g = self.w.gcodegraphics = GCodeGraphics(placeholder.parentWidget())
+        g.setObjectName("gcodegraphics")
+        g.setMinimumSize(placeholder.minimumSize())
+        self.w.mainGrid.replaceWidget(placeholder, g)
+        placeholder.hide()
+        placeholder.deleteLater()
+        g._dro = True
+        g._dtg = False
+        g._overlay = True
+        g.hal_init()
+        g.set_view("z")
+        g.use_relative = False
+        g.use_commanded = False
+        g.grid_size = 50 / 25.4
+
+
     def _stop_all_jogs(self, *_):
         for j in tuple(self.jogging):
             print(f"STOP joint={j}")
