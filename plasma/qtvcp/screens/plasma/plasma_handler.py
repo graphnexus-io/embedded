@@ -74,6 +74,11 @@ class HandlerClass:
         self.w.mdiLine.returnPressed.connect(self.submit_mdi)
         self.w.btnMdiExecute.clicked.connect(self.submit_mdi)
         
+        # Mode control
+        self.w.btnManualMode.clicked.connect(lambda _: self.switch_task_mode(linuxcnc.MODE_MANUAL))
+        self.w.btnAutoMode.clicked.connect(lambda _: self.switch_task_mode(linuxcnc.MODE_AUTO))
+        self.w.btnMdiMode.clicked.connect(lambda _: self.switch_task_mode(linuxcnc.MODE_MDI))
+
         # state and position handlers
         STATUS.connect("current-position", self.update_position)
         for event in (
@@ -109,6 +114,49 @@ class HandlerClass:
         self.update_jog_rate(self.w.sldrJogRate.value())
         self.update_jog_distance(self.w.cbJogIncrement.currentIndex())
 
+
+    def _stationary(self):
+        s = STATUS.stat
+        return (
+            all(
+                abs(j["velocity"]) < 1e-6 and not j["homing"]
+                for j in s.joint[:2]
+            ) and
+            (s.interp_state == linuxcnc.INTERP_IDLE) and
+            not s.paused and
+            bool(s.inpos) and
+            not s.queue and
+            not self.jogging and
+            (abs(s.current_vel) < 1e-6)
+        )
+
+    def switch_task_mode(self, mode):
+        s = STATUS.stat
+        s.poll()
+        if s.task_state != linuxcnc.STATE_ON:
+            print(f'Cannot request task state change while machine is off')
+            return 
+        
+        if (
+            (s.task_mode == mode) or 
+            not self._stationary()
+        ):
+            print(f'Cannot request task state change')
+            return
+        
+        print(f'Switch mode to requested: {TASK_MODES.get(mode, "UNKNOWN")}')
+        match mode:
+            case linuxcnc.MODE_MANUAL:
+                ACTION.SET_MANUAL_MODE()
+            case linuxcnc.MODE_MDI:
+                ACTION.SET_MDI_MODE()
+            case linuxcnc.MODE_AUTO:
+                ACTION.SET_AUTO_MODE()
+            case _:
+                print(f"UNKNOWN task_mode requested: {mode}")
+                
+
+
     def submit_mdi(self):
         mdiLine = self.w.mdiLine
         text = mdiLine.text().strip()
@@ -123,20 +171,8 @@ class HandlerClass:
         elif not all(s.homed[:2]):
             print("MDI rejected: not homed")
             return
-        elif s.interp_state != linuxcnc.INTERP_IDLE:
-            print("MDI rejected: interpreter is not idle")
-            return
-        elif not s.inpos:
-            print("MDI rejected: motion is not completed")
-            return
-        elif not all(
-            abs(j["velocity"]) < 1e-6 and not j["homing"]
-            for j in s.joint[:2]
-        ):
+        elif not self._stationary():
             print("MDI rejected: motion/jogging/homing is not completed")
-            return
-        elif self.jogging:
-            print("MDI rejected: jogging is active")
             return
 
         result = ACTION.CALL_MDI(text)
@@ -313,6 +349,9 @@ class HandlerClass:
         
         btnEstop = self.w.btnEstop
         btnPower = self.w.btnPower
+        btnManualMode = self.w.btnManualMode
+        btnAutoMode = self.w.btnAutoMode
+        btnMdiMode = self.w.btnMdiMode
         
         match s.task_state:
             case linuxcnc.STATE_ESTOP:
@@ -328,7 +367,31 @@ class HandlerClass:
                 btnEstop.setProperty("estop_active", False)
                 btnPower.setProperty("power_on", False)
         
-        for w in (btnEstop, btnPower):
+        
+        for widget in (
+            btnAutoMode,
+            btnManualMode,
+            btnMdiMode,
+        ):
+            widget.setProperty("task_mode_active", False)
+
+        match s.task_mode:
+            case linuxcnc.MODE_MANUAL:
+                btnManualMode.setProperty("task_mode_active", True)
+            case linuxcnc.MODE_AUTO:
+                btnAutoMode.setProperty("task_mode_active", True)
+            case linuxcnc.MODE_MDI:
+                btnMdiMode.setProperty("task_mode_active", True) 
+            case _:
+                pass
+        
+        for w in (
+            btnEstop,
+            btnPower,
+            btnAutoMode,
+            btnManualMode,
+            btnMdiMode,
+        ):
             w.style().unpolish(w)        
             w.style().polish(w)        
             w.update()

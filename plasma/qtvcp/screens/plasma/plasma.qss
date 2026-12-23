@@ -1,3 +1,5 @@
+
+/* Coordinates(DRO) styles */
 QLabel[homed="false"] {
     color: #e69500;
 }
@@ -6,6 +8,8 @@ QLabel[homed="true"] {
     color: #22aa55;
 }
 
+
+/* Home button styles */
 QPushButton[homed="false"] {
     color: #e69500;
 }
@@ -15,7 +19,7 @@ QPushButton[homed="true"] {
 }
 
 
-
+/* Estop buttons styles */
 QPushButton[estop_active="true"] {
     color: #e20d17;
 }
@@ -23,12 +27,23 @@ QPushButton[estop_active="false"] {
     color: #22aa55;
 }
 
+/* Power buttons style */
 QPushButton[power_on="false"] {
     color: #e20d17;
 }
 QPushButton[power_on="true"] {
     color: #22aa55;
 }
+
+
+/* Mode buttons style */
+QPushButton[task_mode_active="true"] {
+    color: #22aa55;
+}
+QPushButton[task_mode_active="false"] {
+    color: #e20d17;
+}
+
 
 
 #gcodegraphics {
