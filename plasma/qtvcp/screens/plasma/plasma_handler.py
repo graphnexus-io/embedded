@@ -1,3 +1,4 @@
+import time
 import linuxcnc
 from qtvcp.core import (
     Status,
@@ -30,6 +31,9 @@ JOG_INCREMENTS = (0.0, 10.0, 1.0, 0.1, 0.01)
 DEFAULT_JOG_INC_IDX = 2
 CONTINUOUS_JOG_IDX = 0
 
+# in seconds
+MDI_TIMEOUT = 5
+
 class HandlerClass:
     def __init__(self, halcomp, widgets, paths):
         self.h = halcomp
@@ -41,9 +45,17 @@ class HandlerClass:
         self.jog_rate = 0.0 
         self.jog_distance_idx = DEFAULT_JOG_INC_IDX
         self.jogging = set()
-
+        
+        self.pending_mdi = None
+        self.refresh_timer = None
+        self.mdi_timed_out = False
 
     def initialized__(self):
+        self.refresh_timer = QtCore.QTimer(self.w)
+        self.refresh_timer.setInterval(100)
+        self.refresh_timer.timeout.connect(self.check_mdi_completion)
+        self.refresh_timer.start()
+        
         # initial values
         self.w.lblMachineState.setText("Machine State: UNKNOWN")
         self.w.lblTaskMode.setText("Task Mode: UNKNOWN")
@@ -73,11 +85,20 @@ class HandlerClass:
         # MDI
         self.w.mdiLine.returnPressed.connect(self.submit_mdi)
         self.w.btnMdiExecute.clicked.connect(self.submit_mdi)
+        self.w.btnAbortMdi.clicked.connect(self.abort_mdi_command)
         
+
         # Mode control
         self.w.btnManualMode.clicked.connect(lambda _: self.switch_task_mode(linuxcnc.MODE_MANUAL))
         self.w.btnAutoMode.clicked.connect(lambda _: self.switch_task_mode(linuxcnc.MODE_AUTO))
         self.w.btnMdiMode.clicked.connect(lambda _: self.switch_task_mode(linuxcnc.MODE_MDI))
+
+        # interpreter state
+        STATUS.connect("interp-run", lambda *_: print("Interpreter running"))
+        STATUS.connect("interp-reading", lambda *_: print("Interpreter reading"))
+        STATUS.connect("interp-waiting", lambda *_: print("Interpreter waiting"))
+        STATUS.connect("interp-idle", self.show_interp_state)
+
 
         # state and position handlers
         STATUS.connect("current-position", self.update_position)
@@ -113,6 +134,50 @@ class HandlerClass:
         self.update_state()
         self.update_jog_rate(self.w.sldrJogRate.value())
         self.update_jog_distance(self.w.cbJogIncrement.currentIndex())
+
+
+    def abort_mdi_command(self, *_):
+        ACTION.ABORT()
+        self.pending_mdi = None
+
+
+    def check_mdi_completion(self):
+        if self.pending_mdi is None:
+            return
+
+        serial, deadline = self.pending_mdi
+        
+        s = STATUS.stat
+        s.poll()
+
+        waiting = (
+            serial != s.echo_serial_number or
+            s.state == linuxcnc.RCS_EXEC or
+            s.interp_state != linuxcnc.INTERP_IDLE
+        )
+        if waiting:
+            if time.monotonic() >= deadline and not self.mdi_timed_out:
+                self.mdi_timed_out = True
+                print("MDI command timed out")
+            return
+
+
+        match s.state:
+            case linuxcnc.RCS_ERROR:
+                print('Fail to execute MDI command')
+                self.pending_mdi = None
+            case linuxcnc.RCS_DONE:
+                print("MDI success")
+                self.pending_mdi = None
+ 
+
+    def show_interp_state(self, *_):
+        s = STATUS.stat
+        s.poll()
+
+        print(f"Echo serial: {s.echo_serial_number}")
+        print(f"State: {s.state}")
+        print(f"Interpreter: {s.interp_state}")       
 
 
     def _stationary(self):
@@ -163,6 +228,9 @@ class HandlerClass:
         if not text:
             return
 
+        if self.pending_mdi is not None:
+            return
+        
         s = STATUS.stat
         s.poll()
         if s.task_state != linuxcnc.STATE_ON:
@@ -179,6 +247,12 @@ class HandlerClass:
         if result == -1:
             print("MDI rejected by QtVCP")
             return
+        self.pending_mdi = (
+            ACTION.cmd.serial,
+            time.monotonic() + MDI_TIMEOUT,
+        )
+        self.mdi_timed_out = False
+
 
         mdiLine.clear()        
         print(f'MDI submitted: {text}')
