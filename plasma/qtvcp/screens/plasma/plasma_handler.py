@@ -69,7 +69,11 @@ class HandlerClass:
         self.w.sldrJogRate.valueChanged.connect(self.update_jog_rate)
         self.w.cbJogIncrement.currentIndexChanged.connect(self.update_jog_distance)
         self.w.btnFitTable.clicked.connect(self._fit_table)
-
+        
+        # MDI
+        self.w.mdiLine.returnPressed.connect(self.submit_mdi)
+        self.w.btnMdiExecute.clicked.connect(self.submit_mdi)
+        
         # state and position handlers
         STATUS.connect("current-position", self.update_position)
         for event in (
@@ -104,7 +108,47 @@ class HandlerClass:
         self.update_state()
         self.update_jog_rate(self.w.sldrJogRate.value())
         self.update_jog_distance(self.w.cbJogIncrement.currentIndex())
-    
+
+    def submit_mdi(self):
+        mdiLine = self.w.mdiLine
+        text = mdiLine.text().strip()
+        if not text:
+            return
+
+        s = STATUS.stat
+        s.poll()
+        if s.task_state != linuxcnc.STATE_ON:
+            print("MDI rejected: machine is off")
+            return
+        elif not all(s.homed[:2]):
+            print("MDI rejected: not homed")
+            return
+        elif s.interp_state != linuxcnc.INTERP_IDLE:
+            print("MDI rejected: interpreter is not idle")
+            return
+        elif not s.inpos:
+            print("MDI rejected: motion is not completed")
+            return
+        elif not all(
+            abs(j["velocity"]) < 1e-6 and not j["homing"]
+            for j in s.joint[:2]
+        ):
+            print("MDI rejected: motion/jogging/homing is not completed")
+            return
+        elif self.jogging:
+            print("MDI rejected: jogging is active")
+            return
+
+        result = ACTION.CALL_MDI(text)
+        if result == -1:
+            print("MDI rejected by QtVCP")
+            return
+
+        mdiLine.clear()        
+        print(f'MDI submitted: {text}')
+
+
+
     def _fit_table(self):
         g = self.w.gcodegraphics
         minimum, maximum = g.soft_limits()
@@ -217,12 +261,22 @@ class HandlerClass:
 
     def update_homing(self, *_):
         STATUS.stat.poll()
+        homeBtn = self.w.btnHome
         for idx, lbl in enumerate([self.w.lblX, self.w.lblY]):
             lbl.setProperty("homed", bool(STATUS.stat.homed[idx]))
             lbl.style().unpolish(lbl)
             lbl.style().polish(lbl)
             lbl.update()
 
+        if all(STATUS.stat.homed[:2]):
+            homeBtn.setProperty("homed", True)
+        else:
+            homeBtn.setProperty("homed", False)
+        homeBtn.style().unpolish(homeBtn)
+        homeBtn.style().polish(homeBtn)
+        homeBtn.update()
+                     
+        
 
     def toggle_estop(self):
         STATUS.stat.poll()
@@ -255,7 +309,31 @@ class HandlerClass:
         s = STATUS.stat
         self.w.lblMachineState.setText(f"Machine State: {MACHINE_STATES.get(s.task_state, 'UNKNOWN')}")
         self.w.lblTaskMode.setText(f"Task Mode: {TASK_MODES.get(s.task_mode, 'UNKNOWN')}")
-
+        
+        
+        btnEstop = self.w.btnEstop
+        btnPower = self.w.btnPower
+        
+        match s.task_state:
+            case linuxcnc.STATE_ESTOP:
+                btnEstop.setProperty("estop_active", True)
+                btnPower.setProperty("power_on", False)
+            case linuxcnc.STATE_ESTOP_RESET:
+                btnEstop.setProperty("estop_active", False)
+                btnPower.setProperty("power_on", False)
+            case linuxcnc.STATE_ON:
+                btnEstop.setProperty("estop_active", False)
+                btnPower.setProperty("power_on", True)
+            case linuxcnc.STATE_OFF:
+                btnEstop.setProperty("estop_active", False)
+                btnPower.setProperty("power_on", False)
+        
+        for w in (btnEstop, btnPower):
+            w.style().unpolish(w)        
+            w.style().polish(w)        
+            w.update()
+        
+        
     def update_position(self, widget, absolute, relative, dtg, joint):
         self.w.lblX.setText(f"X: {relative[0]:.3f} mm")
         self.w.lblY.setText(f"Y: {relative[1]:.3f} mm")

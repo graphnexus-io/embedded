@@ -6,6 +6,31 @@ QLabel[homed="true"] {
     color: #22aa55;
 }
 
+QPushButton[homed="false"] {
+    color: #e69500;
+}
+
+QPushButton[homed="true"] {
+    color: #22aa55;
+}
+
+
+
+QPushButton[estop_active="true"] {
+    color: #e20d17;
+}
+QPushButton[estop_active="false"] {
+    color: #22aa55;
+}
+
+QPushButton[power_on="false"] {
+    color: #e20d17;
+}
+QPushButton[power_on="true"] {
+    color: #22aa55;
+}
+
+
 #gcodegraphics {
     qproperty-background_color: #000000;
 }
